@@ -1,0 +1,11 @@
+# Build output (Code::Blocks and make)
+bin/
+obj/
+Parliament_Bhaban/parliament
+
+# Code::Blocks per-user files
+*.depend
+*.layout
+
+# macOS
+.DS_Store
