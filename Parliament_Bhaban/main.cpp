@@ -2,8 +2,14 @@
 #include<math.h>
 # define PI 3.14159265358979323846
 
+#ifdef __APPLE__
+#define GL_SILENCE_DEPRECATION
+#include <OpenGL/gl.h>
+#include <GLUT/glut.h>
+#else
 #include <GL/gl.h>
 #include <GL/glut.h>
+#endif
 GLfloat q=0.0f;
 GLfloat position = 0.0f;
 GLfloat speed = 0.01f;

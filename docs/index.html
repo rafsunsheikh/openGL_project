@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en" data-time="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sangsad Bhaban in OpenGL: a graphics lab drawing of the Parliament of Bangladesh</title>
+<meta name="description" content="A 2021 graphics lab project by Rafsun Sheikh: the National Parliament House of Bangladesh, drawn with C++, OpenGL and GLUT, with a day and a night scene.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:"Jost";src:url("fonts/jost-latin.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+
+/* Colours are taken from the program itself (main.cpp):
+   building 132,115,90 · stairs 150,40,27 · night glow 255,153,51 · flag green 0,153,51 */
+:root{
+  --mono:ui-monospace,Menlo,monospace; /* taste-skill-ignore: used only for real code from main.cpp */
+  --ground:#e4e3df;
+  --tone:#d5d3cc;
+  --ink:#1d1a15;
+  --soft:#4a4237;
+  --field:#4f4434;
+  --field-ink:#f1f0ec;
+  --accent:#96281b;
+  --accent-ink:#ffffff;
+  --code-bg:#1d1a15;
+  --code-ink:#f1f0ec;
+  --pad:clamp(20px,4vw,56px);
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+html[data-time="night"]{
+  --ground:#111110;
+  --tone:#1c1b18;
+  --ink:#efeeea;
+  --soft:#c9c0b0;
+  --field:#2a241b;
+  --field-ink:#f1f0ec;
+  --accent:#ff9933;
+  --accent-ink:#1a1208;
+  --code-bg:#000000;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:"Jost",system-ui,sans-serif;font-size:18px;line-height:1.55;transition:background-color .5s var(--ease),color .5s var(--ease)}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit;text-underline-offset:.2em;text-decoration-thickness:.08em}
+a:hover{text-decoration-thickness:.14em}
+::selection{background:var(--accent);color:var(--accent-ink)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.wrap{padding-inline:var(--pad);max-width:1600px;margin-inline:auto}
+.skip{position:absolute;left:-9999px}
+.skip:focus{left:var(--pad);top:8px;background:var(--accent);color:var(--accent-ink);padding:10px 14px;z-index:10}
+
+/* Bar */
+.bar{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-block:20px}
+.mark{font-weight:600;font-size:18px;text-decoration:none;letter-spacing:-.01em;min-height:44px;display:inline-flex;align-items:center}
+.bar nav{display:flex;gap:clamp(14px,2.4vw,32px);align-items:center}
+.bar nav a{text-decoration:none;font-size:18px;min-height:44px;display:inline-flex;align-items:center}
+.bar nav a:hover{text-decoration:underline}
+.bar .gh{white-space:nowrap;background:var(--accent);color:var(--accent-ink);padding:0 18px;font-weight:500}
+.bar .gh:hover{text-decoration:none;filter:brightness(1.08)}
+
+/* Hero */
+.hero{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:clamp(28px,4vw,64px);align-items:center;padding-block:clamp(20px,4vh,48px) clamp(64px,10vh,120px)}
+h1{font-size:clamp(44px,5.4vw,84px);line-height:.95;letter-spacing:-.03em;font-weight:600;margin:0;text-wrap:balance}
+.lede{font-size:clamp(18px,1.6vw,24px);margin:32px 0 0;max-width:34em;color:var(--ink)}
+.switch{display:flex;gap:0;margin-top:36px;flex-wrap:wrap}
+.switch button{font:inherit;font-size:18px;font-weight:500;border:0;cursor:pointer;min-height:52px;padding:0 26px;background:var(--tone);color:var(--ink);display:inline-flex;align-items:center;gap:12px;transition:background-color .3s var(--ease),color .3s var(--ease),transform .15s var(--ease)}
+.switch button:active{transform:translateY(1px)}
+.switch button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.switch kbd{font:inherit;font-weight:700;display:inline-grid;place-items:center;width:28px;height:28px;background:rgba(0,0,0,.14)}
+.hint{margin:14px 0 0;color:var(--soft);font-size:16px}
+.stage{position:relative;aspect-ratio:21/16;background:#000}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .7s var(--ease)}
+.stage .night{opacity:0}
+.stage video{display:block}
+html[data-time="night"] .stage .night{opacity:1}
+.stage-fig{margin:0}
+.stage-fig figcaption{margin-top:12px;font-size:16px;color:var(--soft)}
+
+/* Drawing and building */
+.pair{background:var(--tone);padding-block:clamp(72px,9vw,140px);transition:background-color .5s var(--ease)}
+h2{font-size:clamp(34px,4vw,60px);line-height:1;letter-spacing:-.025em;font-weight:600;margin:0 0 28px;text-wrap:balance}
+.pair-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,2vw,28px);margin-top:48px}
+.pair figure{margin:0}
+.pair figure img{aspect-ratio:4/3;width:100%;object-fit:cover}
+.pair figcaption{font-size:16px;margin-top:12px;color:var(--soft)}
+.pair-text{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);align-items:start}
+.pair-text p{margin:0 0 18px;max-width:38em}
+.pair-text .big{font-size:24px;line-height:1.35;max-width:24em}
+.cite{font-size:.75em;display:inline-block;min-width:24px;min-height:24px;line-height:24px;text-align:center;vertical-align:.35em;text-decoration:none}
+
+/* How it is drawn */
+.how{padding-block:clamp(72px,9vw,140px)}
+.how-grid{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:clamp(28px,4vw,64px);align-items:start}
+.layers{list-style:none;margin:0;padding:0}
+.layers li{display:grid;grid-template-columns:9.5em 1fr;gap:16px;padding:14px 0}
+.layers .fn{padding-top:3px}
+.layers code{font-family:var(--mono);font-size:16px;color:var(--ink);padding-top:3px}
+pre{margin:0;background:var(--code-bg);color:var(--code-ink);padding:24px;overflow-x:auto;font-size:16px;line-height:1.55;font-family:var(--mono);transition:background-color .5s var(--ease)}
+.how p{max-width:36em}
+.then{margin-top:56px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);align-items:center}
+.then img{width:100%}
+.then figure{margin:0}
+.then figcaption{font-size:16px;margin-top:12px;color:var(--soft)}
+
+/* Run it */
+.run{background:var(--field);color:var(--field-ink);padding-block:clamp(72px,9vw,140px);transition:background-color .5s var(--ease)}
+.run-grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,4vw,64px);align-items:start}
+.run p,.run li{max-width:36em}
+.run ul{padding-left:1.1em;margin:0}
+.run li{margin-bottom:10px}
+.run h3{font-size:24px;font-weight:600;margin:40px 0 12px;letter-spacing:-.01em}
+.run pre{background:rgba(0,0,0,.35);color:var(--field-ink)}
+.run a{color:var(--field-ink)}
+
+/* Footer */
+footer{padding-block:clamp(64px,9vw,120px) 40px}
+.closing{font-size:clamp(46px,9.4vw,150px);font-weight:600;letter-spacing:-.035em;line-height:.9;margin:0 0 48px}
+.foot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3vw,48px);font-size:16px}
+.foot-grid h2{font-size:24px;letter-spacing:-.005em;margin:0 0 10px}
+.foot-grid ol{margin:0;padding-left:1.3em}
+.foot-grid li{margin-bottom:8px}
+.foot-grid p{margin:0 0 10px}
+
+/* Entrances: content is visible by default; script only adds the motion */
+.js .rise{opacity:0;transform:translateY(24px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.js .rise.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){
+  .js .rise{opacity:1;transform:none;transition:none}
+  .stage video,body{transition:none}
+}
+
+@media (max-width:900px){
+  .hero,.pair-text,.how-grid,.then,.run-grid{grid-template-columns:minmax(0,1fr)}
+  .foot-grid{grid-template-columns:minmax(0,1fr)}
+  .bar nav a:not(.gh){display:none}
+  .mark{font-size:16px}
+  .hero{padding-bottom:72px}
+}
+@media (max-width:560px){
+  body{font-size:18px}
+  .pair-grid{grid-template-columns:minmax(0,1fr)}
+  .layers li{grid-template-columns:1fr;gap:2px}
+  .switch button{flex:1 1 auto;justify-content:center}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="wrap bar">
+  <a class="mark" href="#top">Sangsad Bhaban in OpenGL</a>
+  <nav aria-label="Sections">
+    <a href="#building">The building</a>
+    <a href="#how">How it is drawn</a>
+    <a href="#run">Run it</a>
+    <a class="gh" href="https://github.com/rafsunsheikh/openGL_project">GitHub repo</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="wrap hero" id="top" aria-labelledby="title">
+  <div>
+    <h1 id="title">Sangsad Bhaban in OpenGL</h1>
+    <p class="lede">A 2021 graphics lab project: Louis Kahn's National Parliament House in Dhaka, drawn in about 750 lines of C++ with OpenGL and GLUT. Clouds and birds drift across the sky, and one key turns day into night.</p>
+    <div class="switch" role="group" aria-label="Time of day">
+      <button type="button" data-set="day" aria-pressed="true"><kbd>D</kbd>Day</button>
+      <button type="button" data-set="night" aria-pressed="false"><kbd>N</kbd>Night</button>
+    </div>
+    <p class="hint">Press D or N on your keyboard, the same keys the program uses.</p>
+  </div>
+  <figure class="stage-fig">
+    <div class="stage">
+    <video class="day" src="img/scene-d.mp4" poster="img/render-day.png" width="1260" height="960" autoplay muted loop playsinline aria-label="The program's day scene, moving: the parliament building in flat brown shapes with black triangular openings, a Bangladesh flag in front, red brick steps, green grass, and white clouds and two birds drifting across a light blue sky."></video>
+    <video class="night" src="img/scene-n.mp4" poster="img/render-night.png" width="1260" height="960" autoplay muted loop playsinline aria-label="The program's night scene, moving: a black sky with stars and a crescent moon, grey clouds drifting, and the building lit orange from below."></video>
+    </div>
+    <figcaption>Recorded frame by frame from the repository's main.cpp on a Mac, December 2026.</figcaption>
+  </figure>
+</section>
+
+<section class="pair" id="building" aria-labelledby="building-title">
+  <div class="wrap">
+    <div class="pair-text">
+      <h2 id="building-title" class="rise">The drawing and the building</h2>
+      <div class="rise">
+        <p class="big">The real Jatiya Sangsad Bhaban is a cluster of concrete blocks cut with huge triangles and circles, set in an artificial lake in Dhaka.</p>
+        <p>It was first designed for the Parliament of Pakistan by the American architect Louis Kahn, and finished on 28 January 1982 <a class="cite" href="#ref-1" aria-label="Source 1">[1]</a>. It was Kahn's last project; he died in 1974, while it was still being built <a class="cite" href="#ref-2" aria-label="Source 2">[2]</a>. The building won the Aga Khan Award for Architecture in 1989 <a class="cite" href="#ref-1" aria-label="Source 1">[1]</a>.</p>
+        <p>The drawing keeps what reads from the South Plaza: the stepped front, the tall central block with the flag, the dark triangle openings on the two wings and the wide brick stairs.</p>
+      </div>
+    </div>
+    <div class="pair-grid">
+      <figure class="rise">
+        <img src="img/render-day.png" width="1260" height="960" loading="lazy" alt="The OpenGL day scene of the parliament, for comparison.">
+        <figcaption>The OpenGL scene: polygons, lines and triangle fans.</figcaption>
+      </figure>
+      <figure class="rise">
+        <img src="img/parliament-south-plaza-tanvir-rahat.jpg" width="1280" height="960" loading="lazy" alt="Photograph of the Jatiya Sangsad Bhaban seen from the South Plaza: wide red brick steps lead up to the grey concrete building with its triangular openings, under a blue sky with thin clouds.">
+        <figcaption>The building from the South Plaza. Photo: Tanvir Rahat, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, via <a href="https://commons.wikimedia.org/wiki/File:Front_View_of_Jatiya_Sangsad_Bhaban_from_South_Plaza.jpg">Wikimedia Commons</a>, resized.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="wrap how" id="how" aria-labelledby="how-title">
+  <div class="how-grid">
+    <div class="rise">
+      <h2 id="how-title">How it is drawn</h2>
+      <p>Everything is flat 2D geometry in OpenGL's own coordinates, from -1 to 1 on each axis. Each part of the scene is one C++ function, and <code>display()</code> calls them in order, back to front.</p>
+      <ul class="layers">
+        <li class="rise"><span class="fn"><code>fullsky()</code></span><span>One rectangle for the sky.</span></li>
+        <li class="rise"><span class="fn"><code>grass()</code></span><span>A green band across the bottom.</span></li>
+        <li class="rise"><span class="fn"><code>stairs()</code></span><span>Brick red steps, black lines for each step, three white paths.</span></li>
+        <li class="rise"><span class="fn"><code>mainbuilding()</code></span><span>The blocks as polygons, with black triangles and doors cut in.</span></li>
+        <li class="rise"><span class="fn"><code>flags()</code></span><span>A pole, a green rectangle and a red disc.</span></li>
+        <li class="rise"><span class="fn"><code>moon()</code>, <code>stars()</code></span><span>Shown only at night: two circles make a crescent, and points make stars.</span></li>
+        <li class="rise"><span class="fn"><code>sky1()</code>, <code>sky2()</code>, <code>bird()</code></span><span>Clouds from five circles each, and two birds from line pairs.</span></li>
+      </ul>
+    </div>
+    <div class="rise">
+      <p>A timer moves the clouds and birds a little every 100 milliseconds and wraps them back to the left edge. The D and N keys swap every colour at once; at night the building's lower vertices turn orange, so OpenGL shades each wall from dark grey to a warm glow.</p>
+      <pre tabindex="0" aria-label="Code from main.cpp"><code>void update(int value) {
+    if(position &gt; 1.0)
+        position = -1.0f;
+    position += speed;          // speed = 0.01f
+    glutPostRedisplay();
+    glutTimerFunc(100, update, 0);
+}
+
+case 'n':
+    skyCol1 = 0; skyCol2 = 0; skyCol3 = 0;
+    parlCol1 = 64; parlCol2 = 64; parlCol3 = 64;
+    parlDownCol1 = 255; parlDownCol2 = 153; parlDownCol3 = 51;
+    moonShow = true; birdShow = false; starShow = true;
+    glutPostRedisplay();
+    break;</code></pre>
+    </div>
+  </div>
+  <div class="then">
+    <div class="rise">
+      <h2>Made on Ubuntu in 2021</h2>
+      <p>The project was built for the Graphics Lab course at MIST in Dhaka, in Code::Blocks on Ubuntu with freeglut. The screenshot here is the original from 2021. The renders above come from the same code, unchanged, built on a Mac in 2026 with only the header include made portable.</p>
+    </div>
+    <figure class="rise">
+      <img src="img/ubuntu-2021-day.png" width="843" height="682" loading="lazy" alt="The original 2021 screenshot: the same day scene inside an Ubuntu window titled Parliament Bhaban.">
+      <figcaption>The original screenshot, in an Ubuntu window titled "Parliament Bhaban".</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="run" id="run" aria-labelledby="run-title">
+  <div class="wrap run-grid">
+    <div class="rise">
+      <h2 id="run-title">Run it yourself</h2>
+      <p>You need a C++ compiler and GLUT. macOS already has OpenGL and GLUT. On Ubuntu or Debian, install freeglut first with <code>sudo apt install freeglut3-dev</code>. You can also open <code>Parliament_Bhaban.cbp</code> in Code::Blocks.</p>
+      <h3>What to know</h3>
+      <ul>
+        <li>It is a fixed 2D scene for an 840 by 640 window; resizing stretches it.</li>
+        <li>Only the lowercase d and n keys switch the scene.</li>
+        <li>The sky uses its first and third colour values twice, so the day sky is a light cyan rather than the blue the values suggest. The renders keep the original look.</li>
+      </ul>
+    </div>
+    <div class="rise">
+      <pre tabindex="0" aria-label="Build commands"><code>git clone https://github.com/rafsunsheikh/openGL_project
+cd openGL_project/Parliament_Bhaban
+make run
+
+# press d for day, n for night</code></pre>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="wrap" aria-labelledby="sources-title">
+  <p class="closing">Sangsad Bhaban<br>in OpenGL</p>
+  <div class="foot-grid">
+    <div>
+      <h2>Project</h2>
+      <p>By <a href="https://github.com/rafsunsheikh">Rafsun Sheikh</a>, 2021. Code under the <a href="https://github.com/rafsunsheikh/openGL_project/blob/main/LICENSE">Apache 2.0 licence</a>.</p>
+      <p><a href="https://github.com/rafsunsheikh/openGL_project">Source code on GitHub</a></p>
+    </div>
+    <div>
+      <h2 id="sources-title">Sources</h2>
+      <ol>
+        <li id="ref-1"><a href="https://en.wikipedia.org/wiki/Jatiya_Sangsad_Bhaban">Jatiya Sangsad Bhaban</a>, Wikipedia.</li>
+        <li id="ref-2"><a href="https://en.wikipedia.org/wiki/Louis_Kahn">Louis Kahn</a>, Wikipedia.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Credits</h2>
+      <p>Photograph of the building by Tanvir Rahat, <a href="https://commons.wikimedia.org/wiki/File:Front_View_of_Jatiya_Sangsad_Bhaban_from_South_Plaza.jpg">Wikimedia Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, resized.</p>
+      <p>Typeface Jost by the Jost Project Authors, <a href="fonts/OFL-Jost.txt">SIL Open Font Licence</a>.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var root=document.documentElement;
+  root.classList.add('js');
+  var buttons=document.querySelectorAll('.switch button');
+  function set(time){
+    root.setAttribute('data-time',time);
+    buttons.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.set===time));});
+  }
+  buttons.forEach(function(b){b.addEventListener('click',function(){set(b.dataset.set);});});
+  document.addEventListener('keydown',function(e){
+    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    var t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))return;
+    if(e.key==='d'||e.key==='D')set('day');
+    if(e.key==='n'||e.key==='N')set('night');
+  });
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){document.querySelectorAll('video').forEach(function(v){v.removeAttribute('autoplay');v.pause();});}
+  var items=document.querySelectorAll('.rise');
+  if(!('IntersectionObserver' in window)){items.forEach(function(i){i.classList.add('in');});return;}
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(en){if(en.isIntersecting){en.target.classList.add('in');io.unobserve(en.target);}});
+  },{rootMargin:'0px 0px -8% 0px'});
+  items.forEach(function(i,n){i.style.transitionDelay=((n%3)*70)+"ms";io.observe(i);});
+})();
+</script>
+</body>
+</html>
